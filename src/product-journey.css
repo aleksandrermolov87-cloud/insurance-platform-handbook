@@ -573,3 +573,122 @@
     transition: transform 165ms cubic-bezier(0.22, 0.78, 0.26, 1);
   }
 }
+
+.product-journey {
+  border-radius: 12px;
+}
+.product-path-key,
+.graph-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  color: #455762;
+  font-size: 0.86rem;
+}
+.product-path-key {
+  padding: 0 24px 12px;
+}
+.product-path-key span,
+.graph-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.product-path-key i,
+.graph-key i {
+  width: 24px;
+  border-top: 2px solid #536571;
+}
+.product-path-key .alternative,
+.graph-key .incoming {
+  border-top: 2px dashed #3d6376;
+}
+.product-map-board {
+  background: #f5f6f7;
+  row-gap: 24px;
+}
+.product-map-lines .map-wire {
+  fill: none;
+  stroke: #596b76;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.product-map-lines .map-wire.branch-line {
+  stroke: #436775;
+  stroke-dasharray: 5 4;
+}
+.product-map-lines .edge-hit {
+  stroke: transparent;
+  fill: none;
+  stroke-width: 9;
+  pointer-events: stroke;
+}
+.product-stop {
+  border: 1px solid #aebac1;
+  border-radius: 6px;
+  box-shadow: none;
+  background: white;
+}
+.product-stop.active {
+  border-color: #a9372a;
+  background: #fff3f0;
+  box-shadow: inset 3px 0 #a9372a;
+}
+.product-stop .stop-number {
+  font-size: 14px;
+  color: #4d6470;
+  background: transparent;
+  border-radius: 0;
+  height: 22px;
+  border-right: 1px solid #bbc5cb;
+  padding-right: 6px;
+}
+.product-stop.active .stop-number {
+  color: #963328;
+  background: transparent;
+}
+.product-journey .map-decision {
+  border: 1px dashed #79909c;
+  border-radius: 6px;
+  background: #f0f5f7;
+}
+.decision-heading h3::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1.6px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 10px 1px 2px;
+}
+.product-map-board .journey-links a {
+  background: transparent;
+  color: #4c3a36;
+  border: 0;
+  border-bottom: 1px solid #bba8a3;
+  border-radius: 0;
+  padding: 4px 2px;
+}
+.product-map-board .journey-links {
+  gap: 6px 12px;
+}
+.product-map-board .journey-links a:hover {
+  color: #8e2c22;
+  background: #fbe9e4;
+}
+@media (min-width: 761px) {
+  .product-map-board {
+    grid-template-columns: minmax(0, 1.36fr) repeat(2, minmax(0, 0.82fr));
+  }
+}
+@media (max-width: 760px) {
+  .product-path-key {
+    padding: 0 14px 12px;
+  }
+  .product-map-board .journey-links {
+    align-content: center;
+    justify-content: center;
+    gap: 2px;
+  }
+}

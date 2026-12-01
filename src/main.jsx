@@ -1,9 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AlfaBankLogoMIcon } from "@alfalab/icons-logotype/AlfaBankLogoMIcon";
-import { DesktopMIcon } from "@alfalab/icons-glyph/DesktopMIcon";
-import { MobilePhoneMIcon } from "@alfalab/icons-glyph/MobilePhoneMIcon";
-import { ShieldMIcon } from "@alfalab/icons-glyph/ShieldMIcon";
 import { ListMIcon } from "@alfalab/icons-glyph/ListMIcon";
 import { CrossMIcon } from "@alfalab/icons-glyph/CrossMIcon";
 import { ChevronRightMIcon } from "@alfalab/icons-glyph/ChevronRightMIcon";
@@ -21,38 +18,65 @@ import "@alfalab/core-components/vars/bundle/corp.css";
 import "@alfalab/core-components/themes/corp.css";
 import "./style.css";
 function MapPreview() {
+  const functions = [
+    ["Заявка", "s5"],
+    ["Документы", "s6"],
+    ["Учёт", "s7"],
+  ];
   return (
-    <div className="map-preview" aria-label="Схема каналов и функций">
-      <div className="dotfield" />
-      <div className="diagram">
-        <div className="map-duo">
-          <a href="#/screens/sfa">
-            <b>
-              <DesktopMIcon width={18} height={18} aria-hidden="true" />
-              SFA
-            </b>
-            <span>Менеджер</span>
+    <div className="map-preview">
+      <svg
+        className="overview-map"
+        viewBox="0 0 432 256"
+        aria-labelledby="overview-title overview-desc"
+        role="group"
+      >
+        <title id="overview-title">Каналы и функции страховой платформы</title>
+        <desc id="overview-desc">
+          Из SFA и НИБ можно перейти в атлас экранов. Центральный узел открывает
+          3D-карту, нижний ряд — описания функций.
+        </desc>
+        <g className="overview-wires" aria-hidden="true">
+          <path d="M104 72V85Q104 93 112 93H166Q174 93 174 101V110 M328 72V85Q328 93 320 93H266Q258 93 258 101V110" />
+          <path d="M154 166V174Q154 182 146 182H78Q70 182 70 190V204 M216 166V204 M278 166V174Q278 182 286 182H354Q362 182 362 190V204" />
+        </g>
+        {[
+          [104, "SFA", "Менеджер", "sfa"],
+          [328, "НИБ", "Клиент", "nib"],
+        ].map(([x, label, role, channel]) => (
+          <a
+            key={channel}
+            href={"#/screens/" + channel}
+            aria-label={label + " · " + role}
+          >
+            <rect x={x - 76} y="14" width="152" height="58" rx="6" />
+            <text x={x} y="39" className="overview-name">
+              {label}
+            </text>
+            <text x={x} y="59" className="overview-role">
+              {role}
+            </text>
           </a>
-          <a href="#/screens/nib">
-            <b>
-              <MobilePhoneMIcon width={18} height={18} aria-hidden="true" />
-              НИБ
-            </b>
-            <span>Клиент</span>
-          </a>
-        </div>
-        <div className="connector-top" />
-        <a className="platform-node" href="#/graph">
-          <ShieldMIcon aria-hidden="true" />
-          <span>Страховая платформа</span>
+        ))}
+        <a
+          href="#/graph"
+          className="overview-platform"
+          aria-label="Страховая платформа · 3D-карта"
+        >
+          <rect x="64" y="110" width="304" height="56" rx="6" />
+          <text x="216" y="145">
+            Страховая платформа
+          </text>
         </a>
-        <div className="connector-bottom" />
-        <div className="map-ends">
-          <a href="#/article/s5">Заявка</a>
-          <a href="#/article/s6">Документы</a>
-          <a href="#/article/s7">Учёт</a>
-        </div>
-      </div>
+        {functions.map(([name, id], i) => (
+          <a key={id} href={"#/article/" + id}>
+            <rect x={6 + 146 * i} y="204" width="128" height="44" rx="5" />
+            <text x={70 + 146 * i} y="232">
+              {name}
+            </text>
+          </a>
+        ))}
+      </svg>
     </div>
   );
 }

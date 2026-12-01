@@ -41,44 +41,6 @@
   pointer-events: none;
   overflow: visible;
 }
-.diagram-stage polyline {
-  fill: none;
-  stroke: #717783;
-  stroke-width: 1.55;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.diagram-stage polyline.linked {
-  stroke: #ae2821;
-  stroke-width: 2;
-}
-.diagram-node {
-  position: absolute;
-  border: 1px solid #b4b4ba;
-  border-radius: 11px;
-  background: white;
-  color: #25252a;
-  font:
-    600 14px/18px Arial,
-    sans-serif;
-  padding: 8px 10px;
-  text-align: center;
-  overflow-wrap: anywhere;
-  box-shadow: 0 2px 4px #1919190b;
-  touch-action: manipulation;
-}
-.diagram-node:hover {
-  border-color: #a03c35;
-  background: #fff6f5;
-}
-.diagram-node.is-hub {
-  border: 2px solid #aeb0b6;
-}
-.diagram-node[aria-pressed="true"] {
-  border-color: #a42923;
-  background: #a42923;
-  color: #fff;
-}
 .diagram-detail {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
@@ -228,65 +190,6 @@
   contain: layout;
   z-index: -1;
 }
-.diagram-sizer .diagram-node {
-  position: static;
-  display: block;
-  min-height: 0;
-  height: auto;
-  border-width: 2px;
-}
-.diagram-linked-node {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid #aeb0b6;
-  border-radius: 11px;
-  background: white;
-  box-shadow: 0 2px 4px #1919190b;
-}
-.diagram-linked-node.selected {
-  border-color: #a42923;
-  background: #a42923;
-}
-.diagram-linked-node .diagram-node {
-  position: static;
-  width: 100%;
-  flex: 1;
-  min-height: 0;
-  border: 0;
-  border-radius: 10px 10px 0 0;
-  background: transparent;
-  box-shadow: none;
-}
-.diagram-linked-node.selected .diagram-node {
-  color: white;
-}
-.diagram-jumps {
-  display: flex;
-  justify-content: center;
-  align-items: stretch;
-  gap: 4px;
-  padding: 0 4px 4px;
-  height: 31px;
-}
-.diagram-jumps a {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  max-width: 65px;
-  font-size: 0.81rem;
-  font-weight: bold;
-  line-height: 1;
-  border: 1px solid #d6c6c5;
-  background: #fff2f0;
-  color: #91251f;
-  border-radius: 5px;
-  text-decoration: none;
-}
-.diagram-jumps a:hover {
-  background: #ffe3de;
-  text-decoration: underline;
-}
 .step-evidence {
   padding: 16px 24px;
   border-top: 1px solid var(--line);
@@ -417,4 +320,242 @@
   font-size: 0.92rem;
   margin-top: 8px;
   color: var(--mute);
+}
+
+/* The headings, controls and descriptions stay in the document reading order.
+   Only the measured cards and their orthogonal connections occupy the drawing. */
+.knowledge-figure {
+  border-radius: 12px;
+}
+.diagram-surface {
+  background: #f5f6f7;
+  border-block: 1px solid #d5dadf;
+}
+.diagram-stage {
+  margin: 8px auto;
+}
+.diagram-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid #aeb8bf;
+  border-radius: 6px;
+  color: #263139;
+  background: white;
+  box-shadow: none;
+  text-align: left;
+}
+.diagram-card.selected {
+  color: #36201e;
+  border-color: #a82d24;
+  background: #fff4f1;
+  box-shadow: inset 3px 0 #af3128;
+}
+.diagram-card .diagram-node {
+  position: static;
+  display: block;
+  font: 600 14px/19px var(--font-ui);
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  border-radius: 2px;
+  text-align: left;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.01em;
+}
+.diagram-card .diagram-node::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.diagram-card:has(.diagram-node:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.diagram-card.selected .diagram-node {
+  color: inherit;
+}
+.diagram-card:hover {
+  border-color: #515e68;
+}
+.diagram-card.selected:hover {
+  border-color: #a82d24;
+}
+.diagram-card .node-caption {
+  font: 500 12px/16px var(--font-ui);
+  color: #52626e;
+  display: block;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.diagram-card.selected .node-caption {
+  color: #89332c;
+}
+.diagram-card .diagram-jumps {
+  display: flex;
+  position: relative;
+  z-index: 1;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 0 0;
+  margin-top: 4px;
+  border-top: 1px solid #d9dfe2;
+}
+.diagram-card .diagram-jumps a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  height: 100%;
+  padding: 0 2px;
+  color: #812d26;
+  font: 650 12px/1 var(--font-ui);
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+}
+.diagram-card .diagram-jumps a::after {
+  content: "↗";
+  margin-left: 3px;
+}
+.diagram-sizer .diagram-card {
+  position: static;
+  height: auto;
+}
+.diagram-wire {
+  fill: none;
+  stroke: #71808a;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+}
+.diagram-wire.linked {
+  stroke: #984039;
+  stroke-width: 1.9;
+}
+.diagram-stage .edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+[data-grammar="steps"] .node-caption {
+  font-variant-numeric: tabular-nums;
+}
+[data-grammar="steps"] .diagram-card:not(.selected) {
+  border-color: #c3cbd0;
+}
+[data-grammar="architecture"] .diagram-card {
+  border-top-width: 3px;
+}
+.step-transition {
+  font: 400 12px/16px var(--font-ui);
+  color: #52626e;
+  display: block;
+  margin: 4px 0 2px;
+  overflow-wrap: anywhere;
+}
+[data-grammar="steps"] .diagram-card {
+  border-radius: 0;
+  border-width: 2px 0 0;
+  justify-content: flex-start;
+  background: #fff;
+}
+[data-grammar="steps"] .diagram-card.selected {
+  box-shadow: none;
+  background: #fff2ee;
+  border-color: #a82d24;
+}
+[data-grammar="steps"] .node-caption {
+  font: 650 15px/18px var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: #4e626f;
+  margin-bottom: 8px;
+}
+[data-grammar="steps"] .diagram-card.selected .node-caption {
+  color: #a82d24;
+}
+.composition .bar-track {
+  border-radius: 0;
+  height: 13px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1px),
+      #cdd5da calc(25% - 1px) 25%
+    ),
+    #f1f3f4;
+}
+.composition .bar-track i {
+  border-radius: 0;
+  background: #687d8b;
+}
+.composition [data-peak] .bar-track i {
+  background: #af392d;
+}
+.composition a b {
+  font-variant-numeric: tabular-nums;
+}
+.wire-casing {
+  fill: none;
+  stroke: #f5f6f7;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-grammar="flow"] [data-junction] .diagram-node::before,
+.junction-key::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 7px 1px 2px;
+}
+.figure-heading .junction-key {
+  font-size: 0.84rem;
+  color: #51616d;
+}
+[data-grammar="state"] .diagram-card {
+  border-radius: 16px;
+}
+[data-grammar="state"] .node-caption {
+  font-weight: 600;
+}
+[data-grammar="dependency"] .is-hub {
+  border-width: 2px;
+}
+.diagram-wire.linked {
+  stroke: #495c67;
+}
+.diagram-card .diagram-jumps a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .diagram-card .diagram-jumps {
+    min-height: 44px;
+    height: 44px;
+    gap: 6px;
+  }
+  .diagram-card .diagram-jumps a {
+    min-width: 43px;
+    justify-content: center;
+  }
 }

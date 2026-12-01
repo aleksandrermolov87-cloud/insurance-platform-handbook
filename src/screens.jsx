@@ -405,7 +405,10 @@ export function Journey({ channel }) {
                 ?.scrollIntoView({ block: "start" })
             }
           >
-            {i + 1}. {s.title}
+            <span className="journey-step-number">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <span>{s.title}</span>
           </button>
         ))}
       </nav>

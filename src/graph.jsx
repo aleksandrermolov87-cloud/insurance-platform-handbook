@@ -25,20 +25,24 @@ function prepare(data) {
   const { nodes, edges } = data;
   const groups = [...new Set(nodes.map((n) => n.group))];
   const locations = new Map();
-  groups.forEach((g, gi) => {
-    const members = nodes.filter((n) => n.group === g),
-      a = (gi * Math.PI * 2) / groups.length;
-    members.forEach((n, j) => {
-      const dense = members.length > 15;
-      const b = dense ? j * 2.399963 : (j * 2 * Math.PI) / members.length;
-      const radius = dense ? Math.sqrt((j + 0.5) / members.length) * 0.67 : 0.5;
-      locations.set(n.id, [
-        Math.cos(a) * 1.25 + Math.cos(b) * radius,
-        Math.sin(a) * 0.87 + Math.sin(b) * radius * 0.84,
-        Math.cos(b * 2 + gi) * 0.48,
+  // Give larger groups a larger sector. The depth coordinate keeps the
+  // groups distinguishable when the reader rotates the projection.
+  let start = -Math.PI / 2;
+  for (const [groupIndex, group] of groups.entries()) {
+    const members = nodes.filter((n) => n.group === group);
+    const sector = (2 * Math.PI * members.length) / nodes.length;
+    members.forEach((node, i) => {
+      const fraction = ((i + 1) * 0.61803398875) % 1;
+      const angle = start + sector * (0.06 + fraction * 0.88);
+      const radius = 0.3 + 1.48 * Math.sqrt((i + 0.5) / members.length);
+      locations.set(node.id, [
+        radius * Math.cos(angle),
+        radius * Math.sin(angle) * 0.78,
+        0.6 * Math.sin(groupIndex * 1.8 + i * 2.4),
       ]);
     });
-  });
+    start += sector;
+  }
   return { nodes, edges, groups, locations };
 }
 const simple = prepare(graph),
@@ -82,61 +86,93 @@ function draw(canvas, angles, zoom, selected, group, data) {
       p,
     });
   });
-  edges
-    .filter((e) => ids.has(e.source) && ids.has(e.target))
-    .forEach((e) => {
+  // Paint context first. The selected node's incoming and outgoing arrows stay legible in the full model.
+  const relevant = edges.filter((e) => ids.has(e.source) && ids.has(e.target));
+  for (const foreground of [false, true]) {
+    for (const e of relevant) {
+      const active = e.source === selected || e.target === selected;
+      if (active !== foreground) continue;
       const a = points.get(e.source),
         b = points.get(e.target);
-      const active = e.source === selected || e.target === selected;
-      ctx.strokeStyle = active ? "#ba332c" : "#b2b7bc";
-      ctx.globalAlpha = active ? 0.9 : dense ? 0.18 : 0.48;
-      ctx.lineWidth = active ? 2 : 1;
+      const incoming = e.target === selected;
+      ctx.strokeStyle = active ? (incoming ? "#3d6376" : "#a4382b") : "#82939c";
+      ctx.globalAlpha = active ? 0.94 : dense ? 0.16 : 0.42;
+      ctx.lineWidth = active ? 1.8 : 1;
+      ctx.setLineDash(active && incoming ? [4, 3] : []);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
       if (active) {
-        const t = 0.78,
-          ang = Math.atan2(b.y - a.y, b.x - a.x),
-          x = a.x + (b.x - a.x) * t,
+        const angle = Math.atan2(b.y - a.y, b.x - a.x),
+          t = 0.76;
+        const x = a.x + (b.x - a.x) * t,
           y = a.y + (b.y - a.y) * t;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - 7 * Math.cos(ang - 0.44), y - 7 * Math.sin(ang - 0.44));
-        ctx.lineTo(x - 7 * Math.cos(ang + 0.44), y - 7 * Math.sin(ang + 0.44));
+        ctx.lineTo(
+          x - 8 * Math.cos(angle - 0.46),
+          y - 8 * Math.sin(angle - 0.46),
+        );
+        ctx.lineTo(
+          x - 8 * Math.cos(angle + 0.46),
+          y - 8 * Math.sin(angle + 0.46),
+        );
         ctx.closePath();
         ctx.fillStyle = ctx.strokeStyle;
         ctx.fill();
       }
-    });
+    }
+  }
+  ctx.setLineDash([]);
   const ordered = visible
     .slice()
-    .sort((a, b) => points.get(a.id).z - points.get(b.id).z);
+    .sort(
+      (a, b) =>
+        Number(a.id === selected) - Number(b.id === selected) ||
+        points.get(a.id).z - points.get(b.id).z,
+    );
   ordered.forEach((n) => {
     const p = points.get(n.id),
       active = n.id === selected;
-    ctx.globalAlpha = near.has(n.id) ? 1 : 0.78;
+    ctx.globalAlpha = near.has(n.id) ? 1 : 0.58;
     ctx.beginPath();
     ctx.arc(p.x, p.y, (active ? 10 : dense ? 3.5 : 6) * p.p, 0, Math.PI * 2);
     ctx.fillStyle = colors[groups.indexOf(n.group) % colors.length];
     ctx.fill();
-    ctx.strokeStyle = "white";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = active ? "#242f37" : "white";
+    ctx.lineWidth = active ? 3 : 1.5;
     ctx.stroke();
   });
   ctx.globalAlpha = 1;
   const sn = nodes.find((n) => n.id === selected),
     s = points.get(selected);
   if (s) {
-    const str = sn.label;
-    ctx.font = "600 13px Arial";
-    const tw = ctx.measureText(str).width + 14;
-    const x = Math.max(2, Math.min(w - tw - 2, s.x - tw / 2)),
-      y = Math.max(4, s.y - 38);
-    ctx.fillStyle = "#242528";
-    ctx.fillRect(x, y, tw, 23);
+    ctx.font = "600 13px system-ui";
+    const maxWidth = Math.max(100, Math.min(280, w - 24));
+    const lines = [""];
+    for (const word of sn.label.split(/\s+/)) {
+      const last = lines.length - 1;
+      const next = [lines[last], word].filter(Boolean).join(" ");
+      if (lines[last] && ctx.measureText(next).width > maxWidth - 16)
+        lines.push(word);
+      else lines[last] = next;
+    }
+    const tw = Math.min(
+      maxWidth,
+      Math.max(...lines.map((line) => ctx.measureText(line).width)) + 16,
+    );
+    const th = lines.length * 17 + 8;
+    const x = Math.max(4, Math.min(w - tw - 4, s.x - tw / 2));
+    const y = s.y - th > 16 ? s.y - th - 13 : Math.min(h - th - 4, s.y + 14);
+    ctx.fillStyle = "#25343c";
+    ctx.beginPath();
+    ctx.roundRect(x, y, tw, th, 4);
+    ctx.fill();
     ctx.fillStyle = "white";
-    ctx.fillText(str, x + 7, y + 16);
+    lines.forEach((line, i) =>
+      ctx.fillText(line, x + 8, y + 16 + i * 17, maxWidth - 16),
+    );
   }
   return points;
 }
@@ -329,6 +365,18 @@ export function Graph({ mode, initialNode }) {
             Сбросить вид
           </Action>
         </div>
+      </div>
+      <div
+        className="graph-key"
+        aria-label="Направление связей выбранного узла"
+      >
+        <span>
+          <i aria-hidden="true" />
+          От выбранного узла
+        </span>
+        <span>
+          <i className="incoming" aria-hidden="true" />К выбранному узлу
+        </span>
       </div>
       <div className="legend">
         {groups.map((g, i) => (

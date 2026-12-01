@@ -1,3 +1,4 @@
+import { inkRoutes } from "./diagram-routing";
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   forChannel,
@@ -282,7 +283,10 @@ function useConnections(container, channel) {
         branchIn("checkout-paper", boxes[4], paper);
         branchOut("paper-payment", paper, boxes[6]);
       }
-      setLines(paths);
+      const ink = inkRoutes(
+        paths.map((line) => line.points.map(([x, y]) => ({ x, y }))),
+      );
+      setLines(paths.map((line, i) => ({ ...line, path: ink[i] })));
     };
     const obs = new ResizeObserver(update);
     obs.observe(board);
@@ -419,8 +423,8 @@ export function ProductJourney({ initialStep, initialChannel, onMap }) {
         <div>
           <h2 id="product-journey-title">Путь оформления</h2>
           <p>
-            Сплошные стрелки показывают основной путь, пунктирные — развилки.
-            Выберите канал, чтобы открыть его экраны и требования.
+            Выберите канал и пройдите от предложения до выпуска полиса. У
+            каждого шага есть экран и требования.
           </p>
         </div>
         <div
@@ -443,6 +447,16 @@ export function ProductJourney({ initialStep, initialChannel, onMap }) {
           ))}
         </div>
       </figcaption>
+      <div className="product-path-key">
+        <span>
+          <i aria-hidden="true" />
+          Основной путь
+        </span>
+        <span>
+          <i className="alternative" aria-hidden="true" />
+          Развилка
+        </span>
+      </div>
       <div className="product-map-board" data-channel={channel} ref={board}>
         <svg aria-hidden="true" className="product-map-lines">
           <defs>
@@ -463,14 +477,22 @@ export function ProductJourney({ initialStep, initialChannel, onMap }) {
               />
             </marker>
           </defs>
-          {lines.map(({ id, points, branch }) => (
-            <polyline
-              key={id}
-              data-edge={id}
-              className={branch ? "branch-line" : ""}
-              points={points.map((p) => p.join(",")).join(" ")}
-              markerEnd={"url(#" + marker + ")"}
-            />
+          {lines.map(({ id, points, branch, path }) => (
+            <g key={id}>
+              <path className="wire-casing" d={path} />
+              <path
+                className={branch ? "map-wire branch-line" : "map-wire"}
+                d={path}
+                markerEnd={"url(#" + marker + ")"}
+              />
+              <polyline
+                data-edge={id}
+                className="edge-hit"
+                points={points.map((p) => p.join(",")).join(" ")}
+              >
+                <title>{branch ? "Развилка" : "Основной путь"}</title>
+              </polyline>
+            </g>
           ))}
         </svg>
         {channelStages.map((stage, i) => {
@@ -491,7 +513,9 @@ export function ProductJourney({ initialStep, initialChannel, onMap }) {
                   aria-controls="journey-state-panel"
                   onClick={() => showStage(stage)}
                 >
-                  <span className="stop-number">{i + 1}</span>
+                  <span className="stop-number">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
                   <span>{stage.title}</span>
                 </button>
                 <p>{stage.note}</p>

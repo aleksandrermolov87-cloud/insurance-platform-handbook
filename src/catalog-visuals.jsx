@@ -34,7 +34,11 @@ function FamilyTree({ id, onDrill }) {
   const children = families.get(id) || [];
   if (!parentNodes.length && !children.length) return null;
   return (
-    <div className="family-tree">
+    <div
+      className="family-tree"
+      data-parents={parentNodes.length || undefined}
+      data-children={children.length || undefined}
+    >
       {parentNodes.length > 0 && (
         <div className="family-parents">
           <h4>Входит в состав</h4>
@@ -198,9 +202,10 @@ function OperationsMatrix({ filter }) {
                       aria-label={
                         phase + " · " + statuses[i] + " · " + ids.length
                       }
+                      data-peak={ids.length === highest || undefined}
                       onClick={() => filter(phase + " · " + statuses[i], ids)}
                       style={{
-                        "--weight": 0.08 + (ids.length / highest) * 0.37,
+                        "--weight": 0.06 + (ids.length / highest) * 0.44,
                       }}
                     >
                       {ids.length}
@@ -214,6 +219,9 @@ function OperationsMatrix({ filter }) {
           ))}
         </tbody>
       </table>
+      <p className="matrix-scale">
+        Чем темнее ячейка, тем больше операций. Максимум — {highest}.
+      </p>
     </section>
   );
 }
@@ -236,8 +244,11 @@ function ProcessMap() {
         </p>
       </header>
       <div className="process-route">
-        {processPhases.map(([title, ids]) => (
+        {processPhases.map(([title, ids], i) => (
           <section key={title}>
+            <span className="phase-number" aria-label={"Этап " + (i + 1)}>
+              {String(i + 1).padStart(2, "0")}
+            </span>
             <h3>{title}</h3>
             <div>
               {records(ids).map((n) => (
@@ -269,6 +280,7 @@ function RelationMap({ scene, title, summary, source }) {
   return (
     <Diagram
       title={title}
+      kind="architecture"
       summary={summary}
       nodes={nodes}
       edges={edges}

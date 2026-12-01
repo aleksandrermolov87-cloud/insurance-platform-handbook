@@ -10,6 +10,7 @@ import { Graph as LayoutGraph, layout } from "@dagrejs/dagre";
 import chapters from "./data/article-diagrams.json";
 import fullGraph from "./data/full-graph.json";
 import "./diagrams.css";
+import { routeEdges, inkRoutes } from "./diagram-routing";
 import {
   stepsByArticle,
   commonStates,
@@ -19,76 +20,127 @@ import {
 const nodesById = new Map(fullGraph.nodes.map((n) => [n.id, n]));
 const chaptersById = new Map(chapters.map((d) => [d.articleId, d]));
 
-function measureDiagram(nodes, edges, available, sizer) {
-  const measuring = document.createElement("canvas").getContext("2d");
-  measuring.font = "600 14px Arial";
-  const words = nodes.map(
-    (n) =>
-      Math.ceil(
-        Math.max(
-          ...n.label.split(/\s+/).map((w) => measuring.measureText(w).width),
-        ),
-      ) + 26,
-  );
+function measureDiagram(nodes, edges, available, sizer, linear) {
   function measure(direction, boxWidth) {
     const graph = new LayoutGraph({ multigraph: true });
     graph.setGraph({
       rankdir: direction,
-      ranksep: direction === "LR" ? 29 : 28,
-      nodesep: 15,
-      marginx: 12,
-      marginy: 15,
+      ranksep: 40,
+      nodesep: 24,
+      marginx: 20,
+      marginy: 20,
     });
     graph.setDefaultEdgeLabel(() => ({}));
-    const boxes = nodes.map((node, i) => {
-      const box = document.createElement("span");
-      box.className = "diagram-node";
-      box.style.width =
-        (words[i] > boxWidth && words[i] <= boxWidth + 14
-          ? words[i]
-          : boxWidth) + "px";
-      box.textContent = node.label;
+    const boxes = nodes.map((node) => {
+      const box = document.createElement("div");
+      box.className = "diagram-card";
+      if (node.junction) box.dataset.junction = "true";
+      box.style.width = boxWidth + "px";
+      if (node.caption) {
+        const caption = document.createElement("span");
+        caption.className = "node-caption";
+        caption.textContent = node.caption;
+        box.append(caption);
+      }
+      const label = document.createElement("button");
+      label.className = "diagram-node";
+      label.textContent = node.label;
+      box.append(label);
+      if (node.transition) {
+        const transition = document.createElement("small");
+        transition.className = "step-transition";
+        transition.textContent = node.transition;
+        box.append(transition);
+      }
+      if (node.targets?.length) {
+        const links = document.createElement("div");
+        links.className = "diagram-jumps";
+        box.append(links);
+      }
       return box;
     });
     sizer.replaceChildren(...boxes);
     nodes.forEach((node, i) =>
       graph.setNode(node.id, {
-        width: boxes[i].offsetWidth,
-        height:
-          Math.max(50, boxes[i].offsetHeight + 4) +
-          (node.targets?.length ? 32 : 0),
+        width: boxWidth,
+        height: 4 * Math.ceil(boxes[i].offsetHeight / 4),
       }),
     );
     edges.forEach((e, i) => graph.setEdge(e.from, e.to, {}, String(i)));
     layout(graph);
     return {
       ...graph.graph(),
+      direction,
       nodes: nodes.map((n) => ({ ...n, ...graph.node(n.id) })),
-      edges: edges.map((e, i) => graph.edge(e.from, e.to, String(i)).points),
     };
   }
-  const compact = available < 550;
-  const wide = measure("LR", compact ? 122 : 148);
-  if (wide.width <= available) return wide;
-  // A single row still reads naturally on a narrow desktop column with slightly smaller boxes.
-  if (!compact) {
-    const tight = measure("LR", 115);
-    if (tight.width <= available) return tight;
-  }
-  const twoAcross = Math.max(
-    100,
-    Math.min(140, Math.floor((available - 41) / 2)),
-  );
-  const tall = measure("TB", compact ? twoAcross : 155);
-  if (compact && tall.width > available) {
-    const twoRanks = measure(
-      "LR",
-      Math.max(98, Math.min(125, Math.floor((available - 55) / 2))),
+  const compact = available < 560;
+  const linearWidth =
+    Math.floor((available - 40 - 40 * (nodes.length - 1)) / nodes.length / 4) *
+    4;
+  let drawing;
+  if (linear) {
+    drawing =
+      linearWidth >= 120
+        ? measure("LR", Math.min(196, linearWidth))
+        : measure("TB", Math.min(320, available - 44));
+  } else {
+    const boxWidth = Math.max(
+      112,
+      Math.min(184, 4 * Math.floor((available - 72) / 8)),
     );
-    if (twoRanks.width <= available) return twoRanks;
+    let horizontal = measure("LR", compact ? Math.min(boxWidth, 156) : 192);
+    if (!compact && horizontal.width > available) {
+      // Keep long dependency chains horizontal on a desktop before switching axes.
+      const columns = new Set(horizontal.nodes.map((n) => n.x)).size;
+      const fit = 4 * Math.floor((available - 40 * columns) / columns / 4);
+      if (fit >= 120) horizontal = measure("LR", Math.min(184, fit));
+    }
+    if (horizontal.width <= available) drawing = horizontal;
+    else {
+      const vertical = measure("TB", boxWidth);
+      drawing = vertical.width <= horizontal.width ? vertical : horizontal;
+    }
   }
-  if (tall.width <= available || tall.width <= wide.width) return tall;
-  return wide;
+  const routed = routeEdges(
+    drawing.nodes,
+    edges,
+    drawing.direction,
+    drawing.width,
+    drawing.height,
+  );
+  return { ...drawing, edges: routed, paths: inkRoutes(routed) };
+}
+
+function diagramNodes(nodes, edges, linear, kind) {
+  return nodes.map((node, i) => {
+    const incoming = edges.filter((e) => e.to === node.id);
+    const outgoing = edges.filter((e) => e.from === node.id);
+    const branch =
+      incoming.length === 1 &&
+      edges.filter((e) => e.from === incoming[0].from).length > 1;
+    const caption =
+      node.lane ||
+      (linear
+        ? String(i + 1).padStart(2, "0")
+        : branch
+          ? incoming[0].label
+          : "");
+    const stateCaption =
+      incoming.length === 0
+        ? "Начало"
+        : outgoing.length === 0
+          ? "Завершение"
+          : "Состояние";
+    const transition = linear && incoming.length === 1 ? incoming[0].label : "";
+    return {
+      ...node,
+      caption: kind === "state" ? stateCaption : caption,
+      transition,
+      junction: outgoing.length > 1,
+      merge: incoming.length > 1,
+    };
+  });
 }
 
 function rememberStep(event, target) {
@@ -180,9 +232,22 @@ export function Diagram({
   emphasis,
   scrollToInitial,
   footer,
+  kind = "flow",
 }) {
   const [picked, setPicked] = useState(initial || nodes[0].id);
   const selected = nodes.find((n) => n.id === picked) || nodes[0];
+  const linear =
+    (kind === "flow" || kind === "state") &&
+    edges.length === nodes.length - 1 &&
+    nodes
+      .slice(1)
+      .every((n, i) =>
+        edges.some((e) => e.from === nodes[i].id && e.to === n.id),
+      );
+  const annotated = useMemo(
+    () => diagramNodes(nodes, edges, linear, kind),
+    [nodes, edges, linear, kind],
+  );
   const wrapper = useRef(null);
   const [available, setAvailable] = useState(720);
   const marker = "relation-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -201,7 +266,9 @@ export function Diagram({
       const width = Math.max(100, Math.floor(el.clientWidth) - 4);
       if (width === lastWidth) return;
       lastWidth = width;
-      setDrawing(measureDiagram(nodes, edges, width, sizer.current));
+      setDrawing(
+        measureDiagram(annotated, edges, width, sizer.current, linear),
+      );
       sizer.current.replaceChildren();
       setAvailable(width);
     };
@@ -209,7 +276,7 @@ export function Diagram({
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [nodes, edges]);
+  }, [annotated, edges, linear]);
   const revealed = useRef(false);
   useEffect(() => {
     if (!scrollToInitial || revealed.current || !drawing.nodes.length) return;
@@ -225,10 +292,17 @@ export function Diagram({
     (e) => e.from === selected.id || e.to === selected.id,
   );
   return (
-    <figure className="knowledge-figure" aria-labelledby={captionId}>
+    <figure
+      className="knowledge-figure"
+      data-grammar={linear && kind === "flow" ? "steps" : kind}
+      aria-labelledby={captionId}
+    >
       <figcaption className="figure-heading">
         <h2 id={captionId}>{title}</h2>
         {summary && <p>{summary}</p>}
+        {kind === "flow" && annotated.some((n) => n.junction) && (
+          <p className="junction-key">Узел с несколькими продолжениями</p>
+        )}
         {nodes.some((n) => n.targets?.length) && (
           <p className="diagram-instruction">
             Нажмите метку канала на схеме, чтобы открыть экран. Выберите сам
@@ -250,9 +324,23 @@ export function Diagram({
       >
         <div
           className="diagram-stage"
+          data-direction={drawing.direction}
           style={{ width: drawing.width, height: drawing.height }}
         >
-          <svg width={drawing.width} height={drawing.height} aria-hidden="true">
+          <svg
+            width={drawing.width}
+            height={drawing.height}
+            viewBox={`0 0 ${drawing.width || 1} ${drawing.height}`}
+            role="img"
+            aria-labelledby={marker + "-title " + marker + "-desc"}
+          >
+            <title id={marker + "-title"}>{title}</title>
+            <desc id={marker + "-desc"}>
+              {summary ||
+                edges
+                  .map((e) => names.get(e.from) + " → " + names.get(e.to))
+                  .join(". ")}
+            </desc>
             <defs>
               <marker
                 id={marker}
@@ -272,12 +360,26 @@ export function Diagram({
               </marker>
             </defs>
             {drawing.edges.map((points, i) => (
-              <polyline
-                key={i}
-                className={connected.includes(edges[i]) ? "linked" : ""}
-                points={points.map((p) => p.x + "," + p.y).join(" ")}
-                markerEnd={"url(#" + marker + ")"}
-              />
+              <g key={i}>
+                <path className="wire-casing" d={drawing.paths[i]} />
+                <path
+                  className={
+                    "diagram-wire" +
+                    (connected.includes(edges[i]) ? " linked" : "")
+                  }
+                  d={drawing.paths[i]}
+                  markerEnd={"url(#" + marker + ")"}
+                />
+                <polyline
+                  className="edge-hit"
+                  points={points.map((p) => p.x + "," + p.y).join(" ")}
+                >
+                  <title>
+                    {names.get(edges[i].from)} → {names.get(edges[i].to)} ·{" "}
+                    {edges[i].label}
+                  </title>
+                </polyline>
+              </g>
             ))}
           </svg>
           {drawing.nodes.map((n) => {
@@ -291,44 +393,48 @@ export function Diagram({
               (t, i, all) =>
                 all.findIndex((other) => other.channel === t.channel) === i,
             );
-            const button = (
-              <button
-                key={n.id}
-                data-node={n.id}
-                type="button"
-                className={
-                  "diagram-node" + (n.id === emphasis ? " is-hub" : "")
-                }
-                style={shortcuts.length ? undefined : bounds}
-                aria-pressed={selected.id === n.id}
-                onClick={() => setPicked(n.id)}
-              >
-                {n.label}
-              </button>
-            );
-            if (!shortcuts.length) return button;
             return (
               <div
                 key={n.id}
                 className={
-                  "diagram-linked-node" +
-                  (selected.id === n.id ? " selected" : "")
+                  "diagram-card" +
+                  (shortcuts.length ? " diagram-linked-node" : "") +
+                  (selected.id === n.id ? " selected" : "") +
+                  (n.id === emphasis ? " is-hub" : "")
                 }
+                data-junction={n.junction || undefined}
+                data-merge={n.merge || undefined}
                 style={bounds}
               >
-                {button}
-                <div className="diagram-jumps">
-                  {shortcuts.map((t) => (
-                    <a
-                      key={t.channel}
-                      href={t.href}
-                      onClick={(e) => rememberStep(e, t)}
-                      aria-label={t.channel + " · " + t.title + " · " + n.label}
-                    >
-                      {t.channel}
-                    </a>
-                  ))}
-                </div>
+                {n.caption && <span className="node-caption">{n.caption}</span>}
+                <button
+                  data-node={n.id}
+                  type="button"
+                  className="diagram-node"
+                  aria-pressed={selected.id === n.id}
+                  onClick={() => setPicked(n.id)}
+                >
+                  {n.label}
+                </button>
+                {n.transition && (
+                  <small className="step-transition">{n.transition}</small>
+                )}
+                {shortcuts.length > 0 && (
+                  <div className="diagram-jumps">
+                    {shortcuts.map((t) => (
+                      <a
+                        key={t.channel}
+                        href={t.href}
+                        onClick={(e) => rememberStep(e, t)}
+                        aria-label={
+                          t.channel + " · " + t.title + " · " + n.label
+                        }
+                      >
+                        {t.channel}
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -414,7 +520,11 @@ function CompositionChart() {
       {catalogueSections.map(([key, title, detail]) => {
         const count = fullGraph.nodes.filter((n) => n.catalog === key).length;
         return (
-          <a key={key} href={"#/" + key}>
+          <a
+            key={key}
+            data-peak={count === scale || undefined}
+            href={"#/" + key}
+          >
             <div>
               <strong>{title}</strong>
               <b>{count}</b>
@@ -467,6 +577,13 @@ export function ArticleDiagram({ id, step }) {
     <Diagram
       key={id + "-" + (initial || "")}
       {...d}
+      kind={
+        id === "s7"
+          ? "state"
+          : ["s5", "m0", "m1", "m3"].includes(id)
+            ? "architecture"
+            : "flow"
+      }
       nodes={nodes}
       initial={initial}
       scrollToInitial={Boolean(initial)}
@@ -536,6 +653,7 @@ export function Neighbourhood({ node }) {
       nodes={nodes}
       edges={edges}
       initial={node.id}
+      kind="dependency"
       emphasis={node.id}
       footer={
         <div className="neighbour-pager">
